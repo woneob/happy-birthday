@@ -1,0 +1,26 @@
+{
+  "name": "happy-birthday",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "dev:phone": "node scripts/phone.mjs",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "node test/call.test.js && node test/settings.test.js && node test/blow.test.js",
+    "bake": "node scripts/bake-textures.mjs"
+  },
+  "packageManager": "pnpm@12.5.1",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@fontsource/nanum-pen-script": "^5.3.1",
+    "astro": "^7.5.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "sharp": "^0.35.6"
+  }
+}

@@ -1,0 +1,4 @@
+# Cloudflare Pages: 정적 출력(dist)만 배포
+name = "happy-birthday"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist"

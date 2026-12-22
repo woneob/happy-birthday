@@ -1,0 +1,269 @@
+---
+import '@fontsource/nanum-pen-script/400.css';
+import { CAKE_LIST, SONGS } from '../lib/catalog.js';
+// 도움말 아래에 걸리는 깃허브 주소. 비우면 보이지 않는다.
+const GITHUB = 'https://github.com/woneob/happy-birthday';
+---
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#120c08" />
+    <title>생일 케이크</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎂%3C/text%3E%3C/svg%3E" />
+    {import.meta.env.DEV && (
+      <script is:inline>
+        window.__send = (m) => fetch('/__log', { method: 'POST', body: String(m).slice(0, 6000) }).catch(() => {});
+        addEventListener('error', (e) => __send('error ' + (e.message || 'load ' + (e.target.src || e.target.href)) + ' ' + (e.filename || '') + ':' + e.lineno + ' ' + (e.error?.stack || '')), true);
+        addEventListener('unhandledrejection', (e) => __send('reject ' + (e.reason?.stack || e.reason)));
+        for (const k of ['error', 'warn']) { const o = console[k]; console[k] = (...a) => { __send(k + ' ' + a.join(' ')); o.apply(console, a); }; }
+        __send('open ' + navigator.userAgent + ' ' + innerWidth + 'x' + innerHeight + '@' + devicePixelRatio);
+      </script>
+    )}
+  </head>
+  <body>
+    <canvas id="stage" role="img" aria-label="음식이 차려진 테이블 위, 초가 꽂힌 생일 케이크"></canvas>
+    <button id="beyond" aria-label="방 불 스위치 쪽 보기" inert><svg viewBox="0 0 40 34" aria-hidden="true"><path d="M3 11.5h17V3l16 14-16 14v-8.5H3z" /></svg></button>
+    <button id="light" aria-label="방 불 스위치" aria-pressed="true"></button>
+    <button id="card" aria-label="생일 카드 펼치기"></button>
+    <dialog id="letter" aria-label="생일 카드" tabindex="-1">
+      <div class="paper">
+        <div class="page"><p><span id="to"></span><span id="wish">생일 축하합니다</span></p></div>
+        <div class="flap"><div class="front"></div><div class="back"></div></div>
+      </div>
+      <button class="shut">닫기</button>
+    </dialog>
+    <div id="breeze" aria-hidden="true"><svg viewBox="0 0 120 84">{["M6 30H74c17 0 19-23 4-23-8 0-12 6-10 12", "M20 44H98c18 0 19-25 3-25-8 0-12 6-10 12", "M2 58H70c17 0 18 21 4 21-7 0-11-5-9-11"].map((d) => <path pathLength="1" d={d} />)}</svg></div>
+    <div id="finger" data-mode="" aria-hidden="true"><svg class="here" viewBox="0 0 34 30"><path d="M12 3h10v11h8L17 27 4 14h8z" /></svg><div class="move"><i></i><svg viewBox="0 0 50 58"><path d="M16 33V8.5a4.5 4.5 0 0 1 9 0V24a4 4 0 0 1 8 .4V26a3.8 3.8 0 0 1 7.4.4V28a3.5 3.5 0 0 1 6.6 1.2V39c0 10-6 16-15 16h-3c-6 0-10-2.6-13-7.6L5.6 35.6c-1.6-2.7-.5-5.2 1.6-6.1 2-.8 4.1 0 5.5 1.6z" /><path d="M25 24v8M33 26v7M40.4 28v5.5" /></svg></div></div>
+    {import.meta.env.DEV && <a id="secure" hidden>마이크를 쓰려면 여기를 눌러 https로 열기</a>}
+    <p id="loading" role="status">케이크를 준비하고 있어요</p>
+    <script is:inline>
+      // 3D 를 못 쓰는 브라우저이거나 파일을 못 받아 시작하지 못했을 때
+      (() => {
+        const fail = (e) => {
+          if (document.documentElement.classList.contains('ready') || (e.target !== window && e.target.tagName !== 'SCRIPT')) return;
+          document.querySelector('#loading').textContent = '케이크를 띄우지 못했어요. 새로고침하거나 크롬, 사파리에서 열어주세요.';
+        };
+        addEventListener('error', fail, true); addEventListener('unhandledrejection', fail);
+      })();
+    </script>
+
+    <nav class="bar" aria-label="설정">
+      <button class="icon" popovertarget="cakes" aria-label="케이크 고르기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.2V10M4 20.5h16M5 20.5v-8A2.5 2.5 0 0 1 7.5 10h9a2.5 2.5 0 0 1 2.5 2.5v8" /><path d="M5 14.6c1.2 0 1.2 1.3 2.4 1.3s1.1-1.3 2.3-1.3 1.2 1.3 2.3 1.3 1.2-1.3 2.3-1.3 1.2 1.3 2.3 1.3 1.2-1.3 2.4-1.3" /><path class="fill" d="M12 2.6c1 1.2 1.5 1.9 1.5 2.7a1.5 1.5 0 0 1-3 0c0-.8.5-1.5 1.5-2.7Z" /></svg>
+      </button>
+      <button class="icon" popovertarget="person" aria-label="생일자 설정">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5c.4-4 3.2-6 7.5-6s7.1 2 7.5 6" /></svg>
+      </button>
+      <button class="icon" popovertarget="songs" aria-label="음악 고르기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.8V5.6l10.5-2v12.2" /><ellipse cx="6.4" cy="17.8" rx="2.6" ry="2.2" /><ellipse cx="16.9" cy="15.8" rx="2.6" ry="2.2" /></svg>
+      </button>
+      <p id="hint" role="status"></p>
+      <p id="toast" role="status"></p>
+      <button id="blow" hidden>꾹 눌러 후~ 불기</button>
+      <button class="icon end share" aria-label="공유하기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.6M8 7.2l4-3.8 4 3.8M7.5 11H5.5v9.5h13V11h-2" /></svg>
+      </button>
+      <button class="icon" popovertarget="help" aria-label="도움말">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 9a3.7 3.7 0 1 1 5.5 3.3c-1.2.7-1.9 1.3-1.9 2.7" /><circle class="fill" cx="12" cy="18.6" r="1.25" /></svg>
+      </button>
+    </nav>
+
+    <section id="cakes" class="sheet" popover role="dialog" aria-labelledby="cakes-title">
+      <h2 id="cakes-title">케이크</h2>
+      <div class="cakes" role="radiogroup" aria-labelledby="cakes-title">
+        {CAKE_LIST.map((c, i) => (
+          <label>
+            <input type="radio" name="cake" value={c.id} checked={i === 0} />
+            <img src={`/thumbs/${c.id}.webp`} alt="" width="400" height="300" />
+            <span>{c.name}</span>
+          </label>
+        ))}
+      </div>
+    </section>
+
+    <section id="person" class="sheet" popover role="dialog" aria-labelledby="person-title">
+      <h2 id="person-title">생일자</h2>
+      <label class="field"><span class="name">이름</span><input id="name" type="text" placeholder="수아, 할머니, 김대리님" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="greet-line" /></label>
+      <p id="greet-line">카드 문구: <output id="greet" aria-live="polite">생일 축하합니다</output></p>
+      <label class="field"><span class="name">나이</span><input id="age" type="text" inputmode="numeric" maxlength="2" autocomplete="off" enterkeyhint="done" aria-describedby="sticks" /><span class="unit">살</span></label>
+      <output id="sticks" aria-live="polite"></output>
+    </section>
+
+    <section id="songs" class="sheet" popover role="dialog" aria-labelledby="songs-title">
+      <h2 id="songs-title">음악</h2>
+      <ul role="radiogroup" aria-labelledby="songs-title">
+        {SONGS.map((s, i) => (
+          <li>
+            <label>
+              <input type="radio" name="song" value={s.id} checked={i === 0} />
+              <span class="dot"></span>
+              <span class="name">{s.name}{s.file && <small>{s.artist} · {s.len}</small>}</span>
+            </label>
+            {s.file && <button class="play" data-song={s.id} aria-label={`${s.artist}의 ${s.name} 미리듣기`} aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path class="p fill" d="M8.5 5.8v12.4L18.5 12Z" /><path class="s fill" d="M7.5 6.5h3v11h-3zM13.5 6.5h3v11h-3z" /></svg>
+            </button>}
+          </li>
+        ))}
+      </ul>
+      <p id="song-error" role="alert" hidden></p>
+    </section>
+
+    <section id="help" class="sheet" popover role="dialog" aria-labelledby="help-title">
+      <h2 id="help-title">이렇게 즐겨보세요</h2>
+      <ol>
+        <li><b>불 붙이기</b>성냥갑을 밀어 열고 성냥을 하나 뽑으세요. 옆면에 빠르게 긋고 심지에 잠깐 대면 돼요.</li>
+        <li><b>방 불 끄기</b>벽에 있는 스위치를 누르면 노래가 시작돼요. 마이크를 허용하면 입김으로 끌 수 있어요.</li>
+        <li><b>촛불 끄기</b>소원을 빌고 휴대폰에 대고 후 불어보세요. 살살 불면 다 안 꺼져요.</li>
+      </ol>
+      <p class="credit"><span>음원 출처: Pixabay</span>{GITHUB && <a href={GITHUB} target="_blank" rel="noopener" aria-label="GitHub 저장소 (새 탭)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg></a>}</p>
+    </section>
+
+    <script>
+      import '../lib/main.js';
+    </script>
+    <style is:global>
+      :root { --cream: #fff4e4; --ink: #2a1a10; --panel: #fff; --muted: #75604e; --accent: #b3372b; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #120c08; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; word-break: keep-all; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100dvh; touch-action: none; display: block; opacity: 0; transition: opacity .7s; }
+      .ready canvas { opacity: 1; }
+      #loading { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; color: #e9d3b4; font-size: 17px; font-weight: 500; transition: opacity .4s; pointer-events: none; }
+      .ready #loading { opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
+
+      button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+      :focus-visible { outline: 3px solid #ffb35c; outline-offset: 2px; }
+      #light { position: fixed; top: 0; left: 0; padding: 0; background: none; border-radius: 8px; }
+
+      #card { position: fixed; top: 0; left: 0; padding: 0; background: none; pointer-events: none; }
+      #letter { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; perspective: 1300px; }
+      #letter[open] { display: grid; place-items: center; outline: none; }
+      .ready:has(#letter.on) .bar { opacity: 0; transition: opacity .3s; }
+      /* 뒤쪽 식탁은 어둡게 하지 않고 초점만 흐린다 */
+      #letter::backdrop { background: transparent; -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: -webkit-backdrop-filter .6s, backdrop-filter .6s; }
+      #letter.on::backdrop { -webkit-backdrop-filter: blur(11px); backdrop-filter: blur(11px); }
+      /* 접힌 카드 한 장의 크기. 펼치면 위아래로 두 장이 된다 */
+      .paper { position: relative; width: min(86vw, 400px, 53dvh); aspect-ratio: 1000 / 735; transform-style: preserve-3d; }
+      .page, .flap, .flap > div { position: absolute; inset: 0; background: #fff center / 100% 100%; background-blend-mode: multiply; border-radius: 3px; }
+      .page { box-shadow: 0 14px 34px rgb(0 0 0 / .45); }
+      .page::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(70 40 20 / .2), transparent 14%); }
+      .flap { background: none; transform-origin: 50% 0; transform-style: preserve-3d; }
+      .flap > div { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+      .flap .back { transform: rotateX(180deg); }
+      .pop { position: absolute; transform-style: preserve-3d; }
+      .pop i { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+      .pop .lid { inset: auto 0 100%; transform-origin: 50% 100%; background-image: linear-gradient(rgb(90 40 20 / .2), transparent 70%); }
+      .dim .pop i { filter: brightness(.86) sepia(.2); }
+      /* 케이크 앞 빈 바닥의 가운데 */
+      .page p { margin: 0; text-align: center; color: #3a2418; position: absolute; top: 69%; left: 0; right: 0; transform: translateY(-50%) scaleY(1.25); font: 400 min(9vw, 42px, 5.5dvh) / 1.04 'Nanum Pen Script', 'Apple SD Gothic Neo', cursive; }
+      .page span { display: block; padding: 0 .1em; }
+      #to:empty { display: none; }
+      .shut { position: absolute; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; min-height: 44px; padding: 0 24px; border-radius: 22px; background: rgb(34 23 16 / .8); color: var(--cream); font-size: 15px; font-weight: 600; opacity: 0; transition: opacity .3s; }
+      .on .shut { opacity: 1; transition: opacity .4s 1.2s; }
+
+      #finger { position: fixed; top: 0; left: 0; width: 0; height: 0; pointer-events: none; opacity: 0; }
+      .ready #finger:not([data-mode='']) { opacity: 1; transition: opacity .3s .5s; }
+      #finger .move { position: absolute; animation: drag 1.9s infinite cubic-bezier(.4, 0, .2, 1); }
+      #finger[data-mode='strike'] .move { animation: swipe 1.5s infinite cubic-bezier(.5, 0, .2, 1); }
+      #finger[data-mode='light'] .move { animation: none; }
+      #finger[data-mode='switch'] { transition: opacity .15s !important; }
+      #finger[data-mode='switch'] .move { animation: tap 1.5s infinite ease-in-out; }
+      #finger[data-mode='wick'] .move, #finger:not([data-mode='wick']) .here { display: none; }
+      #finger .here { position: absolute; left: -17px; top: -58px; width: 34px; height: 30px; fill: #fff; stroke: #3a1d10; stroke-width: 2.2; filter: drop-shadow(0 3px 5px rgb(20 10 4 / .45)); animation: bob .9s infinite alternate ease-in-out; }
+      #finger .move svg { position: absolute; left: -20.5px; top: -4px; width: 50px; height: 58px; transform-origin: 20.5px 4px; rotate: -18deg; fill: #fff; stroke: #3a1d10; stroke-width: 2.2; filter: drop-shadow(0 3px 5px rgb(20 10 4 / .45)); }
+      #finger i { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid #fff; background: rgb(255 255 255 / .35); }
+      /* 짚고 → 끌고 → 뗀다 */
+      @keyframes drag { 0% { transform: translateY(8px); opacity: 0; } 14%, 24% { transform: none; opacity: 1; } 68% { transform: translate(var(--dx), var(--dy)); opacity: 1; } 84%, 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+      @keyframes tap { 0%, 100% { transform: translate(10px, 14px); } 45%, 60% { transform: none; } }
+      @keyframes bob { to { transform: translateY(12px); } }
+      @keyframes swipe { 0% { transform: translateY(8px); opacity: 0; } 16%, 30% { transform: none; opacity: 1; } 52%, 60% { transform: translate(var(--dx), var(--dy)); opacity: 1; } 76%, 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+
+      /* 화면 밖에 스위치가 있는 쪽을 가리키는 화살표 */
+      #beyond { position: fixed; top: -28px; left: -28px; width: 56px; height: 56px; padding: 6px; background: none; border-radius: 50%; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+      .ready #beyond.on { opacity: 1; visibility: visible; transition: opacity .3s .2s; }
+      #beyond svg { display: block; width: 44px; height: 44px; fill: #fff; stroke: #3a1d10; stroke-width: 2.4; stroke-linejoin: round; filter: drop-shadow(0 2px 5px rgb(20 10 4 / .5)); animation: nudge .7s infinite alternate ease-in-out; }
+      @keyframes nudge { from { transform: translateX(-9px); } to { transform: translateX(4px); } }
+      #breeze { position: fixed; top: 0; left: 0; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .4s; }
+      #breeze.on { opacity: 1; }
+      /* 바람 아이콘을 세워, 보는 사람 쪽(아래)에서 촛불 쪽(위)으로 분다 */
+      #breeze svg { position: absolute; width: 112px; height: 78px; left: -56px; top: 92px; rotate: -90deg; overflow: visible; filter: drop-shadow(0 1px 3px rgb(20 10 4 / .8)); }
+      #breeze path { fill: none; stroke: #fff; stroke-width: 6; stroke-dasharray: 1 1.2; animation: gust 1.3s infinite cubic-bezier(.25, .6, .3, 1); }
+      #breeze path:nth-child(2) { animation-delay: .1s; }
+      #breeze path:nth-child(3) { animation-delay: .2s; }
+      @keyframes gust { 0% { stroke-dashoffset: 1.1; transform: translateX(-26px); opacity: 0; } 8% { opacity: 1; } 45%, 62% { stroke-dashoffset: 0; transform: none; opacity: 1; } 92%, 100% { stroke-dashoffset: -1.1; transform: translateX(14px); opacity: 0; } }
+      #secure { position: fixed; top: 12px; left: 12px; padding: 12px 16px; border-radius: 14px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 700; }
+      #blow { position: absolute; left: 50%; bottom: calc(100% + 10px); translate: -50% 0; pointer-events: auto; min-height: 52px; padding: 0 26px; border-radius: 26px; background: var(--cream); color: var(--ink); font-size: 17px; font-weight: 700; white-space: nowrap; touch-action: none; }
+      #blow:active { background: #ffdca8; }
+
+      .bar { position: fixed; inset: auto 0 0; display: flex; gap: 4px; padding: 0 max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); pointer-events: none; opacity: 0; transition: opacity .7s; }
+      .ready .bar { opacity: 1; }
+      .icon { flex: none; pointer-events: auto; position: relative; width: 42px; height: 42px; padding: 10px; border-radius: 50%; background: rgb(34 23 16 / .74); color: var(--cream); transition: background .2s, color .2s; }
+      .icon::after { content: ""; position: absolute; inset: -6px -2px; } /* 보이는 것보다 넉넉하게 눌린다 */
+      #hint { position: absolute; left: 50%; bottom: calc(100% + 10px); translate: -50% 0; margin: 0; padding: 6px 14px; border-radius: 14px; background: rgb(34 23 16 / .74); color: var(--cream); font-size: 14px; font-weight: 500; line-height: 1.4; text-align: center; white-space: nowrap; opacity: 0; transition: opacity .35s; }
+      #hint.on { opacity: 1; }
+      #toast { position: absolute; left: 50%; bottom: calc(100% + 10px); translate: -50% 0; margin: 0; padding: 10px 18px; border-radius: 14px; background: var(--cream); color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .25s; }
+      #toast.on { opacity: 1; }
+      .bar:has(#toast.on) :is(#hint, #blow) { opacity: 0; }
+      .bar:has([aria-expanded='true']) #hint { opacity: 0; transition: none; }
+      .icon.end { margin-left: auto; }
+      .icon[aria-expanded='true'] { background: var(--cream); color: var(--ink); }
+      svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+      svg .fill { fill: currentColor; stroke: none; }
+
+      .sheet { position: fixed; inset: auto auto calc(max(70px + env(safe-area-inset-bottom), var(--keys, 0px) + 12px)) 16px; width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - max(110px, var(--keys, 0px) + 24px)); overflow-y: auto; margin: 0; padding: 18px; border: 0; border-radius: 20px; background: var(--panel); color: var(--ink); box-shadow: 0 12px 36px rgb(20 10 4 / .38); opacity: 0; transform: translateY(10px); transition: opacity .18s, transform .18s, display .18s allow-discrete, overlay .18s allow-discrete; }
+      .sheet:popover-open { opacity: 1; transform: none; }
+      @starting-style { .sheet:popover-open { opacity: 0; transform: translateY(10px); } }
+      #help { left: auto; right: 16px; }
+      h2 { margin: 0 0 12px; font-size: 18px; line-height: 1.3; }
+
+      input[type='radio'] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+      .cakes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .cakes label { position: relative; display: block; cursor: pointer; text-align: center; font-size: 15px; font-weight: 600; }
+      .cakes img { display: block; width: 100%; height: auto; border-radius: 12px; margin-bottom: 8px; }
+      .cakes img { transition: transform .16s; }
+      .cakes label:active img { transform: scale(.95); }
+      .cakes input:checked + img { outline: 3px solid var(--accent); outline-offset: 2px; }
+      .cakes input:checked ~ span { color: var(--accent); }
+      label:has(input[type=radio]:focus-visible) { outline: 3px solid #ffb35c; outline-offset: 4px; border-radius: 12px; }
+
+      #age { flex: none; width: 76px; text-align: center; font-variant-numeric: tabular-nums; }
+      .unit { margin-left: -6px; }
+      #sticks { display: block; }
+      .field { display: flex; align-items: center; gap: 14px; }
+      /* 16px 보다 작으면 아이폰이 화면을 확대한다 */
+      .field input { flex: 1; min-width: 0; height: 46px; padding: 0 14px; border: 1.5px solid #dcc9b2; border-radius: 12px; background: #fff; color: var(--ink); font-family: inherit; font-size: 16px; font-weight: 500; -webkit-user-select: text; user-select: text; }
+      .field input::placeholder { color: #8a7461; font-weight: 400; }
+      .field input:focus { border-color: var(--accent); outline: 1px solid var(--accent); outline-offset: 0; }
+      #greet-line { margin-bottom: 18px; }
+      #greet-line, #sticks { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+      #greet { color: var(--ink); font-weight: 600; }
+      .copy { position: fixed; top: 0; left: 0; opacity: 0; font-size: 16px; -webkit-user-select: text; user-select: text; }
+
+      #songs ul { list-style: none; margin: 0 -6px; padding: 0; }
+      #songs li { display: flex; align-items: center; gap: 8px; }
+      #songs label { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px; cursor: pointer; }
+      .dot { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #a8917b; }
+      input:checked + .dot { border: 7px solid var(--accent); }
+      .name { font-size: 16px; font-weight: 600; line-height: 1.35; }
+      .name small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+      .play { flex: none; width: 44px; height: 44px; padding: 10px; border-radius: 50%; background: #f0e4d3; color: var(--ink); }
+      .play .s, .play[aria-pressed='true'] .p { display: none; }
+      .play[aria-pressed='true'] { background: var(--accent); color: #fff; }
+      .play[aria-pressed='true'] .s { display: block; }
+      .play[aria-busy='true'] { opacity: .5; }
+      #song-error { margin: 10px 0 0; font-size: 14px; color: var(--accent); }
+
+      #help ol { margin: 0; padding: 0; list-style: none; counter-reset: n; display: grid; gap: 11px; }
+      #help li { position: relative; padding-left: 32px; font-size: 13px; line-height: 1.5; counter-increment: n; }
+      #help li::before { content: counter(n); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: #f0e4d3; font-size: 12px; font-weight: 700; }
+      #help b { display: block; font-size: 14px; }
+      #help h2 { font-size: 16px; }
+      #help .credit { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 0; padding-top: 10px; border-top: 1px solid #eadcc8; font-size: 11px; color: var(--muted); }
+      #help .credit a { position: relative; display: block; color: var(--ink); border-radius: 50%; }
+      #help .credit a::after { content: ""; position: absolute; inset: -12px; } /* 보이는 것보다 넉넉하게 눌린다 */
+      #help .credit svg { display: block; width: 20px; height: 20px; fill: currentColor; stroke: none; }
+      @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } #finger .move, #finger .here, #beyond svg, #breeze path { animation: none !important; } }
+    </style>
+  </body>
+</html>

@@ -1,0 +1,9 @@
+engineStrict: true
+
+# 공개된 지 7일이 안 된 버전은 설치하지 않는다 (1up.md 와 동일)
+minimumReleaseAge: 10080
+
+allowBuilds:
+  '@parcel/watcher': true
+  esbuild: true
+  sharp: true
