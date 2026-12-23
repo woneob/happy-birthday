@@ -78,7 +78,7 @@ export function setupUI({ onCake, onCount, onName, onSong, onPreview }) {
   state.stopPreview = stop;
   $('#songs').addEventListener('toggle', (e) => { if (e.newState === 'closed') stop(); });
 
-  // 공유하기: 휴대폰은 공유 창을 띄우고, 안 되면 링크를 복사한다
+  // 공유하기: 휴대폰이든 데스크톱이든 기본 공유 창을 띄우고, 없으면 링크를 복사한다
   const toast = $('#toast'); let hide;
   const say = (text) => { toast.textContent = text; toast.classList.add('on'); clearTimeout(hide); hide = setTimeout(() => toast.classList.remove('on'), 2600); };
   const copy = async (text) => {
@@ -91,7 +91,7 @@ export function setupUI({ onCake, onCount, onName, onSong, onPreview }) {
   $('.share').addEventListener('click', async () => {
     document.activeElement?.blur(); sync(); state.closeSheets(); // 치던 값까지 담는다
     const url = address(), data = { title: '생일 케이크', text: state.to ? `${state.to}, 생일 케이크가 도착했어요 🎂` : '생일 케이크가 도착했어요 🎂', url };
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    if (navigator.share) {
       try { await navigator.share(data); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
     if (await copy(url)) say('링크를 복사했어요.'); else prompt('이 링크를 복사해서 보내주세요.', url);
