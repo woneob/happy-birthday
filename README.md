@@ -31,7 +31,7 @@ Astro로 만든 정적 페이지이고, 3D는 three.js로 그립니다. Node.js 
 
 ```sh
 pnpm install
-pnpm dev        # http://localhost:4322
+pnpm dev        # http://localhost:4322 (이미 쓰는 중이면 다음 빈 포트)
 ```
 
 | 명령 | 하는 일 |
