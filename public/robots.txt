@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://birthday.no1.md/sitemap.xml

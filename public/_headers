@@ -1,0 +1,4 @@
+# 대표 주소는 <link rel="canonical"> 대신 헤더로 알린다.
+# HTML 에 넣으면 브라우저의 공유 메뉴가 그 주소를 보내 이름, 나이 같은 설정이 빠진다.
+/
+  Link: <https://birthday.no1.md/>; rel="canonical"

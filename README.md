@@ -41,7 +41,8 @@ pnpm dev        # http://localhost:4322 (이미 쓰는 중이면 다음 빈 포�
 | `pnpm build` | `dist`에 배포용 파일을 만듭니다. |
 | `pnpm bake` | `public/textures`의 질감 이미지를 다시 만듭니다. |
 
-- 화면과 스타일: `src/pages/index.astro`
+- 화면과 스타일, 검색과 공유 미리보기 문구: `src/pages/index.astro`
+- 공유 미리보기 그림: `public/og.jpg` (1200×630)
 - 동작의 시작점: `src/lib/main.js`
 - 케이크와 음악 목록: `src/lib/catalog.js`
 
