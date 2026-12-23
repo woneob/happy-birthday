@@ -106,10 +106,11 @@ export function setupUI({ onCake, onCount, onName, onSong, onPreview }) {
   const finger = $('#finger'), still = matchMedia('(prefers-reduced-motion: reduce)');
   // 성냥을 들어 긋는 '2' 모양 길. 천천히 돌아 내려와 잠깐 멈췄다가 빠르게 긋는다
   let shape = '', swing = null;
-  const swoop = ({ turn: [cx, cy], dx, dy }) => {
+  const swoop = ({ turn: [cx, cy], dx, dy, grip }) => {
     const key = [cx, cy, dx, dy].map((n) => Math.round(n / 3)).join();
     if (key === shape) return;
     shape = key;
+    finger.style.setProperty('--grip', `${grip.toFixed(0)}px`);
     const N = 14, top = -74, side = cx + 62, pts = [];
     for (let i = 0; i <= N; i++) { const t = i / N, s = 1 - t; pts.push([3 * s * t * t * side + t * t * t * cx, 3 * s * s * t * top + 3 * s * t * t * top + t * t * t * cy]); }
     pts.push([dx, dy]);

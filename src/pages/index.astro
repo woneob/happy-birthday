@@ -71,7 +71,7 @@ const APP = {
       <button>시작하기</button>
     </dialog>
     <div id="breeze" aria-hidden="true"><svg viewBox="0 0 120 84">{["M6 30H74c17 0 19-23 4-23-8 0-12 6-10 12", "M20 44H98c18 0 19-25 3-25-8 0-12 6-10 12", "M2 58H70c17 0 18 21 4 21-7 0-11-5-9-11"].map((d) => <path pathLength="1" d={d} />)}</svg></div>
-    <div id="finger" data-mode="" aria-hidden="true"><svg class="here" viewBox="0 0 34 30"><path d="M12 3h10v11h8L17 27 4 14h8z" /></svg><div class="move"><i></i><svg viewBox="0 0 50 58"><path d="M16 33V8.5a4.5 4.5 0 0 1 9 0V24a4 4 0 0 1 8 .4V26a3.8 3.8 0 0 1 7.4.4V28a3.5 3.5 0 0 1 6.6 1.2V39c0 10-6 16-15 16h-3c-6 0-10-2.6-13-7.6L5.6 35.6c-1.6-2.7-.5-5.2 1.6-6.1 2-.8 4.1 0 5.5 1.6z" /><path d="M25 24v8M33 26v7M40.4 28v5.5" /></svg></div></div>
+    <div id="finger" data-mode="" aria-hidden="true"><svg class="here" viewBox="0 0 34 30"><path d="M12 3h10v11h8L17 27 4 14h8z" /></svg><div class="move"><i></i><b></b><svg viewBox="0 0 50 58"><path d="M16 33V8.5a4.5 4.5 0 0 1 9 0V24a4 4 0 0 1 8 .4V26a3.8 3.8 0 0 1 7.4.4V28a3.5 3.5 0 0 1 6.6 1.2V39c0 10-6 16-15 16h-3c-6 0-10-2.6-13-7.6L5.6 35.6c-1.6-2.7-.5-5.2 1.6-6.1 2-.8 4.1 0 5.5 1.6z" /><path d="M25 24v8M33 26v7M40.4 28v5.5" /></svg></div></div>
     {import.meta.env.DEV && <a id="secure" hidden>마이크를 쓰려면 여기를 눌러 https로 열기</a>}
     <p id="loading" role="status">케이크를 준비하고 있어요</p>
     <script is:inline>
@@ -149,7 +149,7 @@ const APP = {
     <section id="help" class="sheet" popover role="dialog" aria-labelledby="help-title">
       <h2 id="help-title">이렇게 즐겨보세요</h2>
       <ol>
-        <li><b>불 붙이기</b>성냥갑을 밀어 열고 성냥을 하나 뽑으세요. 옆면에 빠르게 긋고 심지에 잠깐 대면 돼요.</li>
+        <li><b>불 붙이기</b>성냥갑을 밀어 열고 성냥을 하나 뽑으세요. 성냥 머리를 옆면에 빠르게 긋고 심지에 잠깐 대면 돼요.</li>
         <li><b>방 불 끄기</b>벽에 있는 스위치를 누르면 노래가 시작돼요. 마이크를 허용하면 입김으로 끌 수 있어요.</li>
         <li><b>촛불 끄기</b>소원을 빌고 휴대폰에 대고 후 불어보세요. 살살 불면 다 안 꺼져요.</li>
       </ol>
@@ -207,7 +207,6 @@ const APP = {
       #finger { position: fixed; top: 0; left: 0; width: 0; height: 0; pointer-events: none; opacity: 0; }
       .ready #finger:not([data-mode='']) { opacity: 1; transition: opacity .3s .5s; }
       #finger .move { position: absolute; animation: drag 1.9s infinite cubic-bezier(.4, 0, .2, 1); }
-      #finger[data-mode='strike'] .move { animation: swipe 1.5s infinite cubic-bezier(.5, 0, .2, 1); }
       #finger[data-mode='light'] .move { animation: none; }
       #finger[data-mode='switch'] { transition: opacity .15s !important; }
       #finger[data-mode='switch'] .move { animation: tap 1.5s infinite ease-in-out; }
@@ -215,11 +214,14 @@ const APP = {
       #finger .here { position: absolute; left: -17px; top: -58px; width: 34px; height: 30px; fill: #fff; stroke: #3a1d10; stroke-width: 2.2; filter: drop-shadow(0 3px 5px rgb(20 10 4 / .45)); animation: bob .9s infinite alternate ease-in-out; }
       #finger .move svg { position: absolute; left: -20.5px; top: -4px; width: 50px; height: 58px; transform-origin: 20.5px 4px; rotate: -18deg; fill: #fff; stroke: #3a1d10; stroke-width: 2.2; filter: drop-shadow(0 3px 5px rgb(20 10 4 / .45)); }
       #finger i { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid #fff; background: rgb(255 255 255 / .35); }
+      #finger b { display: none; position: absolute; left: -3px; bottom: 0; width: 6px; height: var(--grip); border: 1.5px solid #3a1d10; border-radius: 2px; background: #e8c48c; transform-origin: bottom; rotate: -14deg; filter: drop-shadow(0 3px 5px rgb(20 10 4 / .45)); }
+      #finger b::before { content: ''; position: absolute; left: -4px; top: -4px; width: 11px; height: 15px; box-sizing: border-box; border: 1.5px solid #3a1d10; border-radius: 50%; background: #c22f25; }
+      #finger[data-mode='light'] b { display: block; animation: draw 2.7s infinite linear; } /* ui.js 의 swoop 과 같은 길이 */
       /* 짚고 → 끌고 → 뗀다 */
       @keyframes drag { 0% { transform: translateY(8px); opacity: 0; } 14%, 24% { transform: none; opacity: 1; } 68% { transform: translate(var(--dx), var(--dy)); opacity: 1; } 84%, 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+      @keyframes draw { 0%, 14% { transform: scaleY(0); opacity: 0; } 28%, 100% { transform: none; opacity: 1; } }
       @keyframes tap { 0%, 100% { transform: translate(10px, 14px); } 45%, 60% { transform: none; } }
       @keyframes bob { to { transform: translateY(12px); } }
-      @keyframes swipe { 0% { transform: translateY(8px); opacity: 0; } 16%, 30% { transform: none; opacity: 1; } 52%, 60% { transform: translate(var(--dx), var(--dy)); opacity: 1; } 76%, 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
 
       /* 화면 밖에 스위치가 있는 쪽을 가리키는 화살표 */
       #beyond { position: fixed; top: -28px; left: -28px; width: 56px; height: 56px; padding: 6px; background: none; border-radius: 50%; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
@@ -306,7 +308,7 @@ const APP = {
       #help .credit a { position: relative; display: block; color: var(--ink); border-radius: 50%; }
       #help .credit a::after { content: ""; position: absolute; inset: -12px; } /* 보이는 것보다 넉넉하게 눌린다 */
       #help .credit svg { display: block; width: 20px; height: 20px; fill: currentColor; stroke: none; }
-      @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } #finger .move, #finger .here, #beyond svg, #breeze path { animation: none !important; } }
+      @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } #finger .move, #finger .here, #beyond svg, #breeze path { animation: none !important; } #finger[data-mode='light'] b { display: none; } }
     </style>
   </body>
 </html>

@@ -179,7 +179,8 @@ function guide(t) {
   if (all) known.light = true;
   if (!stage.on && lit) known.off = true;
   if (!button) pressing = false; // 누르고 있던 버튼이 사라지면 뗀 것으로 친다
-  ui.hint(hint); ui.finger(swap.busy || (drag && cue?.mode !== 'switch') ? null : cue); ui.beyond(swap.busy ? null : beyond); ui.blowButton(button);
+  const hide = swap.busy || (!hand.held && stage.zoom !== 1); // 케이크를 바꾸거나 화면이 되돌아오는 중
+  ui.hint(hint); ui.finger(hide || (drag && cue?.mode !== 'switch') ? null : cue); ui.beyond(hide ? null : beyond); ui.blowButton(button);
   ui.breeze(breeze && !quiet && wind.length() < 0.1 ? stage.screen(ahead.set(0, CAKE.topY + 0.1, 0)) : null);
 }
 
@@ -204,6 +205,7 @@ function frame(now) {
   if (recount && !swap.busy) { recount = false; arrange(); }
   swap.update(dt);
   if (stage.props.bounce(dt) && frames % 2 === 0) stage.dirty = true;
+  stage.look(dt, hand.focus);
   hand.update(dt);
   ui.sound.keep(now);
   blow(dt);
@@ -214,13 +216,15 @@ function frame(now) {
   blaze.update(dt, t, hand, candles, wind, dark, fx);
   card.scorch(dt, t, hand.held?.flame, hand.held?.tip, wind, dark, fx);
   guide(t);
-  particles.u.uScale.value = stage.renderer.domElement.height / (2 * Math.tan((stage.camera.fov * Math.PI) / 360));
+  particles.u.uScale.value = stage.focal(stage.renderer.domElement.height);
   particles.update(dt, t, wind);
   dark = stage.update(dt, t, candles, glow());
-  card.update();
-  const r = stage.switchRect();
-  const css = `width:${r.w}px;height:${r.h}px;transform:translate(${r.x}px,${r.y}px)`;
-  if (css !== lightCss) light.style.cssText = lightCss = css;
+  if (stage.zoom === 1) { // 확대된 동안에는 겹쳐 둔 버튼을 누를 일이 없다
+    card.update();
+    const r = stage.switchRect();
+    const css = `width:${r.w}px;height:${r.h}px;transform:translate(${r.x}px,${r.y}px)`;
+    if (css !== lightCss) light.style.cssText = lightCss = css;
+  }
 }
 // 셰이더 컴파일과 이미지 로딩을 기다린 뒤 보여 준다
 stage.placeCamera(0.016);

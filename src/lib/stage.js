@@ -6,13 +6,15 @@ import { Props } from './props.js';
 import { Soot } from './soot.js';
 import { Fireworks } from './fireworks.js';
 import { lathe } from './shapes.js';
-import { damp, lerp } from './util.js';
+import { clamp, damp, lerp, smooth } from './util.js';
 
 const at = new THREE.Vector3();
 const SWITCH_W = 0.95; // 여백 포함. 판 자체는 약 0.68
 
 const WINDOWS = [-5.35, 11.7], GLASS_Z = -12.95; // 두 창의 가운데 x 와 유리의 z
 const PITCH = 0.34; // 처음 내려다보는 각도
+const ZOOM = 1.45, FOLLOW = 0.6; // 들었을 때의 확대, 손가락이 움직인 거리 중 화면이 따라가는 몫
+const EDGE = 70, PAN = 320; // 멈춰 있어도 화면이 움직이는 가장자리 폭(px), 그 빠르기(px/s)
 const HOLES = 18; // 초는 긴 것과 짧은 것이 9개씩까지
 
 export class Stage {
@@ -27,6 +29,7 @@ export class Stage {
     this.scene.background = new THREE.Color('#000');
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.5, 130);
     this.cakes = {};
+    this.zoom = 1; this.pan = { x: 0, y: 0 }; this.vx = this.vy = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)');
     this.yaw = this.yawT = 0; this.pitch = this.pitchT = PITCH;
     this.room = 1; this.on = true; this.exposure = 1;
     this.dirty = true; // 물체가 움직이거나 케이크가 바뀌면 true 로 두어 그림자를 갱신한다
@@ -199,14 +202,11 @@ export class Stage {
 
   /** 첫 장면에서는 화면 비율과 상관없이 오른쪽 위에 보이도록 기본 시점에서 역산한다 */
   placeSwitch() {
-    const keep = [this.yaw, this.pitch, this.usable];
-    this.yaw = 0; this.pitch = PITCH; this.usable = undefined;
-    this.placeCamera(0);
+    this.aim(0, PITCH, this.clearance);
     const p = new THREE.Vector3(Math.min(0.56, 0.56 * (this.h / this.w)), 0.87, 0.5).unproject(this.camera).sub(this.camera.position);
     p.multiplyScalar((-12.85 - this.camera.position.z) / p.z).add(this.camera.position);
     this.wallSwitch.position.copy(p);
     this.led.position.set(p.x, p.y - SWITCH_W * 0.53, p.z + 0.01);
-    [this.yaw, this.pitch] = keep; this.usable = keep[2];
     this.placeCamera(0);
   }
 
@@ -216,6 +216,9 @@ export class Stage {
   /** 월드 좌표의 화면 위치(px) */
   screen(v) { const s = at.copy(v).project(this.camera); return { x: ((s.x + 1) / 2) * this.w, y: ((1 - s.y) / 2) * this.h }; }
 
+  /** 카메라에서 1 만큼 떨어진 길이 1 의 화면 크기. 화면 높이 h 의 단위를 따른다 */
+  focal(h = this.h) { return (this.zoom * h) / (2 * Math.tan((this.camera.fov * Math.PI) / 360)); }
+
   /** 스위치의 화면 위치(px). 투명한 버튼을 겹쳐 두는 데 쓴다. */
   switchRect() {
     const [a, b] = [[-0.36, 0.6], [0.36, -0.6]].map(([x, y]) => this.screen(this.wallSwitch.localToWorld(new THREE.Vector3(x, y, 0).multiplyScalar(SWITCH_W))));
@@ -223,18 +226,49 @@ export class Stage {
     return { x: (a.x + b.x - w) / 2, y: (a.y + b.y - h) / 2, w, h };
   }
 
+  /** 손에 든 것이 있으면(at) 손가락을 중심으로 조금 확대하고, 움직이는 쪽의 가려진 부분을 보여 준다. 천천히 움직일 때는 세밀하게 맞추는 중이므로 덜 따라간다 */
+  look(dt, at) {
+    this.moving = false;
+    if (at?.still) return;
+    const from = at && this.held ? this.eye : at;
+    this.held = !!at;
+    if (at) this.eye = at; else this.vx = this.vy = 0;
+    const { w, h, pan, eye } = this, to = at && !this.calm.matches ? ZOOM : 1, old = this.zoom;
+    if (old === 1 && to === 1) return;
+    const { x, y } = pan;
+    const z = (this.zoom = Math.abs(to - old) < 0.002 ? to : damp(old, to, 5, dt));
+    pan.x += eye.x * (1 / old - 1 / z); pan.y += eye.y * (1 / old - 1 / z);
+    if (at) {
+      this.vx = damp(this.vx, (at.x - from.x) / dt, 12, dt); this.vy = damp(this.vy, (at.y - from.y) / dt, 12, dt);
+      const follow = at.keep ? 0 : FOLLOW * smooth(40, 260, Math.hypot(this.vx, this.vy)) * dt;
+      pan.x += this.vx * follow; pan.y += this.vy * follow;
+      const push = (n) => clamp(n / EDGE), go = (PAN * dt) / z;
+      pan.x += (push(eye.x - w + EDGE) - push(EDGE - eye.x)) * go;
+      pan.y += (push(eye.y - h + EDGE) - push(EDGE - eye.top)) * go;
+      if (at.keep && z < ZOOM * 0.97) pan.x = damp(pan.x, Math.max(pan.x, at.keep / old + x - w / z), 8, dt);
+    }
+    pan.x = clamp(pan.x, 0, w - w / z); pan.y = clamp(pan.y, 0, h - h / z);
+    this.moving = Math.abs(z - old) > 0.001 || Math.hypot(pan.x - x, pan.y - y) > 0.3;
+  }
+
+  /** 아래쪽 버튼에 가리지 않는 화면 높이의 비율 */
+  get clearance() { return Math.max(0.35, 1 - this.bottom / this.h); }
+
   placeCamera(dt) {
-    const usable = Math.max(0.35, 1 - this.bottom / this.h);
-    this.usable = damp(this.usable ?? usable, usable, 5, dt);
-    const asp = this.w / this.h, tan = Math.tan((this.camera.fov * Math.PI) / 360);
-    // 접시 폭(약 4.5)과 케이크+초 높이(약 4.6)가 모두 들어오는 거리
-    const dist = Math.max(5.05 / (2 * tan * asp), 4.9 / (2 * tan * this.usable)) + 0.9;
+    this.usable = damp(this.usable ?? this.clearance, this.clearance, 5, dt);
     this.yaw = damp(this.yaw, this.yawT, 9, dt); this.pitch = damp(this.pitch, this.pitchT, 9, dt);
-    const c = this.camera, cp = Math.cos(this.pitch);
-    c.position.set(Math.sin(this.yaw) * cp * dist, 1.3 + Math.sin(this.pitch) * dist, Math.cos(this.yaw) * cp * dist);
+    this.aim(this.yaw, this.pitch, this.usable, this.zoom, this.pan);
+  }
+
+  /** 시점 상태는 그대로 두고 카메라만 놓는다 */
+  aim(yaw, pitch, usable, zoom = 1, pan = { x: 0, y: 0 }) {
+    const c = this.camera, asp = this.w / this.h, tan = Math.tan((c.fov * Math.PI) / 360), cp = Math.cos(pitch);
+    // 접시 폭(약 4.5)과 케이크+초 높이(약 4.6)가 모두 들어오는 거리
+    const dist = Math.max(5.05 / (2 * tan * asp), 4.9 / (2 * tan * usable)) + 0.9;
+    c.position.set(Math.sin(yaw) * cp * dist, 1.3 + Math.sin(pitch) * dist, Math.cos(yaw) * cp * dist);
     c.aspect = asp;
     c.lookAt(0, 1.3, 0);
-    c.setViewOffset(this.w, this.h, 0, this.h * ((1 - this.usable) / 2 - 0.055 + (this.jolt || 0)), this.w, this.h);
+    c.setViewOffset(this.w, this.h, pan.x, pan.y + this.h * ((1 - usable) / 2 - 0.055 + (this.jolt || 0)), this.w / zoom, this.h / zoom);
     c.updateMatrixWorld();
   }
 
@@ -268,15 +302,16 @@ export class Stage {
     this.key.intensity = 250 * room;
     // 방 조명 그림자는 장면이 바뀌었을 때만, 촛불 그림자는 세 프레임에 한 번 그린다
     this.frame = (this.frame || 0) + 1;
-    const keyNow = room > 0.01 && (this.dirty || this.frame % 120 === 0);
+    // 화면이 움직이는 동안에는 끊겨 보이지 않게 그림자를 드문드문 그린다
+    const keyNow = room > 0.01 && (this.moving ? this.dirty && this.frame % 12 === 0 : this.dirty || this.frame % 120 === 0);
     this.key.shadow.autoUpdate = this.main.shadow.autoUpdate = false;
     this.key.shadow.needsUpdate = keyNow;
-    this.main.shadow.needsUpdate = !keyNow && P > 0 && this.frame % 3 === 0;
+    this.main.shadow.needsUpdate = !keyNow && P > 0 && (this.moving ? this.frame % 12 === 6 : this.frame % 3 === 0);
     this.props.cast(keyNow);
     if (keyNow) this.dirty = false;
     this.scene.environmentIntensity = 0.42 * room + 0.012 + Math.min(0.05, total * 0.008);
     // 불꽃이 터지면 창으로 들어온 빛이 방을 잠깐 물들인다
-    this.fireworks.update(dt, this.camera, this.renderer.domElement.height);
+    this.fireworks.update(dt, this.camera, this.renderer.domElement.height * this.zoom);
     const f = this.fireworks.flash, glow = Math.max(f.r, f.g, f.b) * dark;
     this.moon.intensity = 0.05 + dark * 0.13 + glow * 0.75;
     this.tint ||= new THREE.Color();
