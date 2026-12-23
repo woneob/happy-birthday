@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "astro dev",
+    "dev": "astro dev --ignore-lock",
     "dev:phone": "node scripts/phone.mjs",
     "build": "astro build",
     "preview": "astro preview",
