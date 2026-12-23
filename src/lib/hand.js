@@ -8,6 +8,10 @@ import { clamp, damp, ease, rand } from './util.js';
 const UP = new THREE.Vector3(0, 1, 0);
 const a = new THREE.Vector3(), b = new THREE.Vector3(), dir = new THREE.Vector3(), away = new THREE.Vector3(), fwd = new THREE.Vector3(), quat = new THREE.Quaternion(), ray = new THREE.Vector3(), found = new THREE.Vector3();
 const GAP = 0.07; // 물건과 띄우는 거리
+const SHOW = 78; // 손가락과 성냥 불 사이의 최소 거리(px)
+const RISE = 0.4; // 든 성냥이 서 있는 정도 (0 눕힘 .. 1 곧게 섬)
+const TILT = 0.14; // 든 성냥이 옆으로 기운 정도
+const DRAWN = (14 * Math.PI) / 180; // 안내 그림의 성냥이 기운 각도. index.astro 의 #finger b 와 같아야 한다
 const RETURN_SPEED = 3.6; // 초를 되돌릴 때의 최고 속도. 더 빠르면 바람에 꺼진다
 
 /** 화면의 점 p 에서 선분 u-v 까지의 거리(px) */
@@ -39,7 +43,16 @@ export class Hand {
     return out.multiplyScalar(d / out.dot(c.getWorldDirection(fwd))).add(c.position);
   }
 
-  px(v) { return this.stage.h / (2 * Math.tan((this.stage.camera.fov * Math.PI) / 360) * this.depth(v)); }
+  px(v) { return this.stage.focal() / this.depth(v); }
+
+  /** 끝점 v 가 지금 보이는 자리에 머물도록 손가락과의 간격을 맞춘다 */
+  anchor(v) { const s = this.screen(v); this.lift = this.p.y - s.y; this.side = s.x - this.p.x; }
+
+  /** 손가락에서 성냥 머리까지의 높이(px). 초 앞에서 성냥이 누워도 머리가 내려오지 않도록 성냥갑 자리의 크기로 잰다 */
+  grip() {
+    const k = this.match.reach * this.px(this.match.box.position), s = -this.stage.camera.getWorldDirection(fwd).y;
+    return Math.max(SHOW, k * (RISE * Math.sqrt(1 - s * s) + Math.sqrt(1 - RISE * RISE) * s));
+  }
 
   /** 손가락 아래에 집을 것이 있는지. 'box' 는 성냥갑(서랍을 밀거나 성냥을 뽑는다) */
   find(x, y) {
@@ -73,6 +86,14 @@ export class Hand {
 
   /** 지금 무언가를 만지고 있는지 */
   get busy() { return !!(this.held || this.box); }
+
+  /** 화면을 확대해 따라갈 자리. 아직 안 켠 성냥을 들었으면 긋는 면의 오른쪽 끝(keep)까지 보이게 한다 */
+  get focus() {
+    const { held: o, match: m, p } = this;
+    if (!o || !this.free) return null;
+    const fresh = o === m && !m.used && !m.lost;
+    return { x: p.x, y: p.y, top: p.y - this.lift, still: fresh && this.touching, keep: fresh ? this.striker().x1 : 0 };
+  }
 
   take(o, x, y) {
     if (o === this.match) o.resting = false;
@@ -147,42 +168,37 @@ export class Hand {
   /** 다음에 할 성냥 동작을 보여 줄 손가락: 짚을 곳과 끌고 갈 거리(px). 할 것이 없으면 null */
   cue() {
     const m = this.match, at = (x, y, z) => this.screen(m.box.localToWorld(a.set(x, y, z)));
-    let mode, u, v;
     if (this.box || this.drop) return null;
     const off = this.candles.filter((c) => !c.flame.lit && c !== this.held && !this.returning.has(c)), on = this.candles.filter((c) => c.flame.lit && !this.returning.has(c));
     if (this.held) {
+      if (!this.held.flame.lit) return null;
       // 불을 들고 있으면 가장 가까운 꺼진 심지를 가리킨다
-      if (this.held.flame.lit) {
-        const s = this.screen(this.held.tip), t = off.map((c) => this.screen(c.tip)).sort((p, q) => Math.hypot(p.x - s.x, p.y - s.y) - Math.hypot(q.x - s.x, q.y - s.y))[0];
-        return t ? { mode: 'wick', x: t.x, y: t.y, dx: 0, dy: 0 } : null;
-      }
-      if (this.held !== m || m.used) return null;
-    } else if (on.length) {
+      const s = this.screen(this.held.tip), t = off.map((c) => this.screen(c.tip)).sort((p, q) => Math.hypot(p.x - s.x, p.y - s.y) - Math.hypot(q.x - s.x, q.y - s.y))[0];
+      return t ? { mode: 'wick', x: t.x, y: t.y, dx: 0, dy: 0 } : null;
+    }
+    if (on.length) {
       // 불붙은 초를 뽑아 꺼진 초로 옮기는 시늉
       if (!off.length || this.returning.size) return null;
       let best = null;
       for (const c of on) for (const t of off) { const p = this.screen(c.tip), q = this.screen(t.tip), d = Math.hypot(p.x - q.x, p.y - q.y); if (!best || d < best.d) best = { d, p, q }; }
       return { mode: 'pass', x: best.p.x, y: best.p.y + 34, dx: best.q.x - best.p.x, dy: best.q.y - best.p.y };
     }
-    if (m.lost || m.falling) return null;
-    if (this.held === m) {
-      if (!this.free || this.touching) return null;
-      mode = 'strike'; u = at(-BOX.w / 2 + 0.06, 0.13, BOX.d / 2); v = at(BOX.w / 2, 0.13, BOX.d / 2);
-    } else if (!m.resting) return null;
-    else if (m.open < DRAWER.take) { mode = 'open'; u = at(-m.open - BOX.w / 2 + 0.06, 0.2, 0); v = at(-DRAWER.max - BOX.w / 2, 0.2, 0); }
-    else {
-      // 뽑아 들고 그대로 옆면을 긋는 것까지 한 번에: 숫자 2 처럼 위로 돌아 왼쪽 끝에 내려온 뒤(turn) 오른쪽으로 긋는다
-      u = at(-m.open - BOX.w / 2 + 0.2, 0.2, 0);
-      const c = at(-BOX.w / 2 + 0.06, 0.13, BOX.d / 2), e = at(BOX.w / 2, 0.13, BOX.d / 2);
-      return { mode: 'light', x: u.x, y: u.y, turn: [c.x - u.x, c.y - u.y], dx: e.x - u.x, dy: e.y - u.y };
+    if (m.lost || m.falling || !m.resting) return null;
+    if (m.open < DRAWER.take) {
+      const u = at(-m.open - BOX.w / 2 + 0.06, 0.2, 0), v = at(-DRAWER.max - BOX.w / 2, 0.2, 0);
+      return { mode: 'open', x: u.x, y: u.y, dx: v.x - u.x, dy: v.y - u.y };
     }
-    return { mode, x: u.x, y: u.y, dx: v.x - u.x, dy: v.y - u.y };
+    // 뽑아 들고 그대로 옆면을 긋는 것까지 한 번에: 숫자 2 처럼 위로 돌아 왼쪽 끝에 내려온 뒤(turn) 오른쪽으로 긋는다
+    const grip = this.grip(), hold = (p) => ({ x: p.x + Math.sin(DRAWN) * grip, y: p.y + Math.cos(DRAWN) * grip });
+    const u = at(-m.open - BOX.w / 2 + 0.2, 0.2, 0), c = hold(at(-BOX.w / 2 + 0.06, 0.13, BOX.d / 2)), e = hold(at(BOX.w / 2 - 0.25, 0.13, BOX.d / 2));
+    return { mode: 'light', x: u.x, y: u.y, turn: [c.x - u.x, c.y - u.y], grip, dx: e.x - u.x, dy: e.y - u.y };
   }
 
-  /** 긋는 면. 손가락이 조금 벗어나도 받아 준다 */
+  /** 긋는 면. 성냥 머리가 조금 벗어나도 받아 주고, 긋는 중에는 더 너그럽다 */
   striker() {
     const r = this.area(-BOX.w / 2, BOX.w / 2, 0, BOX.h);
-    return { x0: r.x0 - 16, x1: r.x1 + 16, y0: r.y0 + 4, y1: r.y1 + 40 };
+    const slack = this.touching ? 24 : 6;
+    return { x0: r.x0 - 16, x1: r.x1 + 16, y0: r.y0 - slack, y1: r.y1 + slack };
   }
 
   update(dt) {
@@ -242,7 +258,7 @@ export class Hand {
       o.refresh(); this.tip.copy(o.tip); this.d = this.depth(o.tip); this.touching = false;
       if (o.group.position.distanceTo(o.home) < need) return;
       this.free = true; this.rub = 0;
-      const s = this.screen(o.tip); this.lift = this.p.y - s.y; this.side = s.x - this.p.x;
+      this.anchor(o.tip);
     }
     // 구멍에서 뽑기: 어느 쪽으로 끌든 먼저 위로 뽑혀 나온다
     if (!this.free) {
@@ -252,37 +268,37 @@ export class Hand {
       o.refresh(); this.tip.copy(o.tip); this.q.copy(o.group.quaternion); this.d = this.depth(o.tip);
       if (y - o.home.y < BURY) return;
       this.free = true;
-      const s = this.screen(o.tip); this.lift = this.p.y - s.y; this.side = s.x - this.p.x;
+      this.anchor(o.tip);
     }
 
     away.copy(cam.getWorldDirection(fwd)).setY(0).normalize();
     // 성냥갑에 긋기
     if (isMatch && !m.used && !m.lost) {
-      const r = this.striker(), { x, y } = this.p;
+      const r = this.striker(), x = this.p.x + this.side, y = this.p.y - this.lift;
       if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) {
         const k = (x - r.x0 - 16) / (r.x1 - r.x0 - 32); // 0 왼쪽 끝 .. 1 오른쪽 끝
-        m.box.localToWorld(a.set(clamp(k - 0.5, -0.48, 0.48) * BOX.w, 0.14, BOX.d / 2 + 0.03));
+        m.box.localToWorld(a.set(clamp(k - 0.5, -0.48, 0.48) * BOX.w, 0.2, BOX.d / 2 + 0.03));
         this.tip.lerp(a, ease(40, dt));
-        dir.set(-0.45, -0.42, 0).addScaledVector(away, 0.75).normalize();
-        this.q.slerp(quat.setFromUnitVectors(UP, dir), ease(24, dt));
+        dir.set(0, 0.13, 0).addScaledVector(away, 0.95).normalize();
+        this.q.slerp(quat.setFromUnitVectors(UP, dir), ease(14, dt));
         const speed = Math.abs(dx) / dt;
         // 대고만 있거나 천천히 문지르면 켜지지 않는다. 빠르게 긁고 지나간 거리만 쌓인다
         const first = !this.touching; this.touching = true;
         if (first) this.rub = 0;
-        else if (speed > 380 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        else if (speed > 240 && Math.abs(dx) > Math.abs(dy) * 1.4) {
           this.rub += Math.abs(dx);
           if (Math.random() < 0.5) this.fx.particles.sparks(this.tip, 1);
         } else this.rub = Math.max(0, this.rub - dt * 500);
         this.place(o, len);
-        // 면의 절반 가까이를 단숨에 긁어야 켜진다
-        if (this.rub > (r.x1 - r.x0) * 0.46) { m.refresh(); m.ignite(this.fx); this.fx.sound('strike'); navigator.vibrate?.(20); this.lift = 0; this.side = 0; }
+        // 확대 전 크기로 면의 삼분의 일쯤을 단숨에 긁어야 켜진다
+        if (this.rub > ((r.x1 - r.x0) * 0.32) / this.stage.zoom) { m.refresh(); m.ignite(this.fx); this.fx.sound('strike'); navigator.vibrate?.(20); this.anchor(this.tip); }
         return;
       }
       this.rub = 0; this.touching = false;
     }
 
-    const goal = isMatch ? Math.max(30, 53 * len) : o.long ? 74 : 54;
-    this.lift = damp(this.lift, goal, 9, dt); this.side = damp(this.side, isMatch ? -8 : -16, 9, dt);
+    const goal = isMatch ? this.grip() : (o.long ? 74 : 54) * this.stage.zoom;
+    this.lift = damp(this.lift, goal, 9, dt); this.side = damp(this.side, isMatch ? -TILT * len * this.px(this.tip) : -16 * this.stage.zoom, 9, dt);
     const x = this.p.x + this.side, y = this.p.y - this.lift;
 
     // 가장 가까운 심지의 거리에 맞춘다
@@ -294,7 +310,7 @@ export class Hand {
     }
     // 심지에서 떨어져 있으면 든 불을 그 아래 물건 가까이 가져간다
     this.hit = o.flame.lit ? this.surface(x, y, found) : null;
-    const reach = this.hit && near > 55;
+    const reach = this.hit && near > 55 * this.stage.zoom;
     if (reach) d = this.depth(this.hit);
     this.d = damp(this.d, d, reach ? 6 : 14, dt);
     // 무엇이든 뚫고 들어가지 않는 자리까지 보는 사람 쪽으로 당긴다. 화면에서의 위치는 그대로다
@@ -317,7 +333,7 @@ export class Hand {
 
   /** 손에 든 것이 끝점 tip 에 있을 때의 방향. 손잡이 쪽이 보는 사람을 향하게 기울이고, 케이크나 테이블에 닿으면 더 눕힌다 */
   lean(tip, len, isMatch, side, out) {
-    let cos = isMatch ? 0.77 : 0.58;
+    let cos = isMatch ? RISE : 0.58;
     const low = () => { // 케이크 윗면과 가장자리 딸기, 식탁에 닿는지
       const back = Math.sqrt(1 - cos * cos) * len;
       for (let k = 0.25; k <= 1; k += 0.25) {
@@ -328,7 +344,7 @@ export class Hand {
     };
     while (cos > -0.1 && low()) cos -= 0.06;
     out.copy(UP).multiplyScalar(cos).addScaledVector(away, Math.sqrt(1 - cos * cos));
-    return out.addScaledVector(b.crossVectors(away, UP), side + (isMatch ? -0.14 : -0.3)).normalize();
+    return out.addScaledVector(b.crossVectors(away, UP), side + (isMatch ? -TILT : -0.3)).normalize();
   }
 
   /** 그 자리에서 음식, 케이크 장식, 성냥갑을 뚫지 않는지 */
