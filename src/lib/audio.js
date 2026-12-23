@@ -17,7 +17,19 @@ export class Sound {
       const r = (this.rough = this.ctx.createBuffer(1, n, this.ctx.sampleRate)).getChannelData(0);
       for (let i = 0, left = 0, amp = 0; i < n; i++) { if (left-- <= 0) { left = this.ctx.sampleRate * (0.001 + Math.random() * 0.002); amp = 0.15 + 1.6 * Math.random() ** 3; } r[i] = d[i] * amp; }
     }
-    if (this.ctx.state !== 'running') this.ctx.resume();
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+  }
+
+  /** 아이폰은 마이크를 켜거나 전화가 오면 소리의 시계를 멈추기도 한다. 멈춰 있으면 다시 돌린다 */
+  keep(now) {
+    if (!this.ctx || now < (this.checkAt || 0)) return;
+    this.checkAt = now + 500;
+    const t = this.ctx.currentTime;
+    this.frozen = t === this.seen ? this.frozen + 1 : 0;
+    this.seen = t;
+    if (!this.frozen) return;
+    if (this.ctx.state === 'running') { if (this.frozen < 2) return; this.ctx.suspend().catch(() => {}); } // 도는 척만 한다
+    this.ctx.resume().catch(() => {});
   }
 
   /** 파일만 미리 받아 둔다 (해독은 소리가 허용된 뒤에) */
@@ -29,6 +41,9 @@ export class Sound {
       .then((r) => { if (!r.ok) throw new Error(`음악 파일 응답 ${r.status}`); return r.arrayBuffer(); })
       .catch((e) => { delete this.files[id]; throw e; }));
   }
+
+  /** 바로 틀 수 있게 준비한다. 소리가 허용되기 전에는 파일만 받는다 */
+  ready(id) { return this.ctx && SONGS.find((s) => s.id === id).file ? this.load(id) : this.prefetch(id); }
 
   /** 풀어 놓은 소리는 한 곡에 수십 MB 라 지금 쓰는 곡만 남긴다 */
   load(id) {
@@ -57,6 +72,7 @@ export class Sound {
     if (!this.song) return;
     const { src, g } = this.song, t = this.ctx.currentTime;
     this.song = null;
+    if (this.ctx.state !== 'running' || this.frozen) { g.disconnect(); src.stop(); return; } // 멈춰 있던 노래가 뒤늦게 터지지 않게
     g.gain.setTargetAtTime(0, t, fade / 3); src.stop(t + fade * 1.5);
   }
 
@@ -126,12 +142,7 @@ export class Sound {
   }
 
   wind(dt) {
-    if (this.mic !== 'on') return 0;
-    if (this.ctx.state !== 'running') { // 아이폰은 마이크를 켜면서 소리를 잠깐 멈추기도 한다
-      const now = performance.now();
-      if (now - (this.retry || 0) > 500) { this.retry = now; this.ctx.resume().catch(() => {}); }
-      return 0;
-    }
+    if (this.mic !== 'on' || this.ctx.state !== 'running') return 0;
     this.analyser.getFloatFrequencyData(this.bins);
     return this.detector.process(this.bins, this.ctx.sampleRate, dt);
   }

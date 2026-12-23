@@ -23,7 +23,7 @@ export function setupUI({ onCake, onCount, onName, onSong, onPreview }) {
   $$('input[name=cake]').forEach((i) => i.addEventListener('change', () => { change('cake', i.value); onCake(i.value); }));
   // 탭으로 골랐을 때만 닫는다 (키보드 방향키로 훑는 중에는 열어 둔다)
   $('.cakes').addEventListener('click', (e) => { if (e.target.closest('label') && e.target.tagName !== 'INPUT' && e.detail) setTimeout(() => $('#cakes').hidePopover(), 160); });
-  $$('input[name=song]').forEach((i) => i.addEventListener('change', () => { change('song', i.value); onSong(i.value); sound.prefetch(i.value).catch(() => {}); }));
+  $$('input[name=song]').forEach((i) => i.addEventListener('change', () => { change('song', i.value); onSong(i.value); sound.ready(i.value).catch(() => {}); }));
 
   // 이름: 치는 대로 카드에 쓰일 인사말을 보여 준다
   const name = $('#name'), greet = $('#greet');

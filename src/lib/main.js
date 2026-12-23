@@ -73,15 +73,22 @@ light.addEventListener('click', () => {
   stage.on = !stage.on; light.setAttribute('aria-pressed', stage.on);
   ui.sound.unlock(); ui.sound.click();
   songOver = false; darkAt = performance.now();
-  if (stage.on) { ui.sound.stop(1.2); ui.sound.closeMic(); stage.fireworks.stop(); return; }
+  if (stage.on) { ui.sound.stop(1.2); stage.fireworks.stop(); return; }
   // 불이 꺼지면 노래와 함께 창밖에서 불꽃놀이가 시작되고, 노래가 끝나면 잦아든다
   stage.fireworks.start();
   const turn = ++turns; over = () => { if (turn === turns && !stage.on) { songOver = true; stage.fireworks.stop(); } };
   if (ui.song === 'none') silent();
   else ui.sound.play(ui.song, 0.6, over).catch((e) => { console.warn('노래 재생 실패:', e.message); over(); });
-  // 언제든 불어서 끌 수 있게 마이크를 켠다
-  ui.sound.openMic().then((mic) => { if (import.meta.env.DEV) window.__send(`mic ${mic} secure=${isSecureContext} ctx=${ui.sound.ctx.state} rate=${ui.sound.ctx.sampleRate}`); if (stage.on) ui.sound.closeMic(); });
+  listen(); // 시작할 때 켜지 못했거나 도중에 끊겼으면 다시 켠다
 });
+/** 마이크를 켠다. 노래 도중에 켜면 아이폰에서 소리가 끊기므로 시작할 때 켜서 그대로 둔다. 거절했으면 다시 묻지 않는다 */
+function listen() {
+  if (ui.sound.mic === 'denied') return;
+  ui.sound.openMic().then((mic) => { if (import.meta.env.DEV) window.__send(`mic ${mic} secure=${isSecureContext} ctx=${ui.sound.ctx.state} rate=${ui.sound.ctx.sampleRate}`); });
+}
+// 브라우저는 화면을 한 번 눌러야 소리를 허락한다. 첫 성냥 소리부터 나도록 여기서 켠다
+const start = document.querySelector('#start');
+start.querySelector('button').addEventListener('click', () => { start.close(); ui.sound.unlock(); listen(); ui.sound.ready(ui.song).catch(() => {}); });
 
 const ANSWER = 4000; // 마이크 권한 창에 답이 없으면 이만큼(ms) 기다렸다가 버튼을 보인다
 // 마이크를 못 쓰면 버튼을 꾹 누르는 동안 점점 세게 분다
@@ -95,8 +102,9 @@ puffer.addEventListener('keyup', () => { pressing = false; });
 const wind = new THREE.Vector2(), gust = new THREE.Vector2(), ahead = new THREE.Vector3();
 /** 보는 사람 쪽에서 케이크로 부는 바람. 세기 0..1 */
 function blow(dt) {
+  const heard = ui.sound.wind(dt); // 방이 밝을 때도 주변 소음을 익혀 둔다
   press = pressing ? Math.min(1, press + dt / 1.1) : Math.max(0, press - dt * 5);
-  const v = Math.max(ui.sound.wind(dt), press);
+  const v = Math.max(stage.on ? 0 : heard, press);
   stage.camera.getWorldDirection(ahead).setY(0).normalize();
   wind.set(ahead.x, ahead.z).multiplyScalar(v);
 }
@@ -197,6 +205,7 @@ function frame(now) {
   swap.update(dt);
   if (stage.props.bounce(dt) && frames % 2 === 0) stage.dirty = true;
   hand.update(dt);
+  ui.sound.keep(now);
   blow(dt);
   match.update(dt, t, wind, dark, fx);
   candles.forEach((c, i) => c.update(dt, t, reach(c, i, t), dark, fx));
@@ -219,6 +228,7 @@ await Promise.all([stage.renderer.compileAsync(stage.scene, stage.camera), textu
 mark('compiled');
 frame(performance.now()); mark('first');
 document.documentElement.classList.add('ready');
+start.showModal();
 stage.renderer.setAnimationLoop(frame);
 ui.sound.prefetch(ui.song).catch(() => {});
 if (import.meta.env.DEV) { window.__stage = stage; window.__raycaster = () => new THREE.Raycaster(); }
