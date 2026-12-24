@@ -179,7 +179,7 @@ function guide(t) {
   if (all) known.light = true;
   if (!stage.on && lit) known.off = true;
   if (!button) pressing = false; // 누르고 있던 버튼이 사라지면 뗀 것으로 친다
-  const hide = swap.busy || (!hand.held && stage.zoom !== 1); // 케이크를 바꾸거나 화면이 되돌아오는 중
+  const hide = start.open || swap.busy || (!hand.held && stage.zoom !== 1); // 첫 안내창이 떠 있거나, 케이크를 바꾸거나, 화면이 되돌아오는 중
   ui.hint(hint); ui.finger(hide || (drag && cue?.mode !== 'switch') ? null : cue); ui.beyond(hide ? null : beyond); ui.blowButton(button);
   ui.breeze(breeze && !quiet && wind.length() < 0.1 ? stage.screen(ahead.set(0, CAKE.topY + 0.1, 0)) : null);
 }

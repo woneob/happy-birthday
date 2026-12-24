@@ -3,9 +3,11 @@ import { matchboxTexture, strikerTexture } from './textures.js';
 import { Flame } from './flame.js';
 import { clamp, rng } from './util.js';
 
-const LEN = 1.05, CURL = 1.55, BURN_TIME = 14, BURN_LEN = 0.8; // 다 타는 시간(초), 타 들어가는 비율
+export const LEN = 1.05;
+const CURL = 1.55, BURN_TIME = 14, BURN_LEN = 0.8; // 다 타는 시간(초), 타 들어가는 비율
 
 export const BOX = { w: 1.16, h: 0.28, d: 0.66 };
+export const SPOT = { x: 1.5, z: 2.62, turn: 0.2 }; // 성냥갑이 놓인 자리. 첫 화면의 구도도 여기에 맞춘다
 export const DRAWER = { min: 0.17, max: 0.68, take: 0.4 }; // 서랍이 열린 길이: 가장 닫힘(처음), 가장 열림, 성냥을 꺼낼 수 있는 정도
 const COUNT = 12; // 한 갑에 든 성냥 수
 
@@ -27,7 +29,7 @@ export class Match {
     slab(w, 0.02, tz, 0, 0.025, 0, card);
     for (const z of [-1, 1]) slab(w, th, 0.018, 0, 0.015 + th / 2, (z * tz) / 2, card);
     for (const x of [-1, 1]) slab(0.018, th, tz, (x * w) / 2, 0.015 + th / 2, 0, card);
-    this.box.position.set(1.5, 0, 2.62); this.box.rotation.y = 0.2; this.box.updateMatrixWorld(true);
+    this.box.position.set(SPOT.x, 0, SPOT.z); this.box.rotation.y = SPOT.turn; this.box.updateMatrixWorld(true);
     scene.add(this.box);
 
     // 성냥개비: 원점은 손잡이 끝, +y 가 머리

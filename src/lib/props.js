@@ -278,6 +278,8 @@ function cookies(china) {
 /** 만져도 움직이지 않는 식기 */
 const still = (o) => { o.userData.still = true; return o; };
 
+export const FOOD = { half: 7.9, near: 2.1 }; // 양 끝 음식의 바깥쪽까지의 폭 (빈 테이블 여백 포함), 앞으로 나온 거리. more() 의 양 끝 접시를 옮기면 함께 고친다
+
 export class Props {
   constructor(scene, soot) {
     this.casters = []; this.dishes = []; this.hops = new Map(); this.terrain = new Terrain();
@@ -314,7 +316,7 @@ export class Props {
     }
   }
 
-  /** 첫 장면 밖의 음식. 첫 화면이 뜬 뒤 하나씩 차려 로딩을 늦추지 않는다. */
+  /** 바깥쪽 음식. 가로 화면에서는 첫 장면에도 보이지만, 로딩을 늦추지 않도록 첫 안내창이 떠 있는 동안 하나씩 차린다. */
   *more() {
     const { put, china } = this;
     yield put(tomYum(china), -4.0, 0.5, 0.4);

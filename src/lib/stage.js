@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CAKE, CAKES } from './cake.js';
 import { roomTexture, cityTexture, windowFrameTexture, pendantTexture, plantTexture, wood, radial, switchTexture } from './textures.js';
-import { Props } from './props.js';
+import { FOOD, Props } from './props.js';
 import { Soot } from './soot.js';
 import { Fireworks } from './fireworks.js';
 import { lathe } from './shapes.js';
+import { SHOW, gripLength } from './hand.js';
+import { BOX, LEN, SPOT } from './match.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 
 const at = new THREE.Vector3();
@@ -13,8 +15,11 @@ const SWITCH_W = 0.95; // 여백 포함. 판 자체는 약 0.68
 
 const WINDOWS = [-5.35, 11.7], GLASS_Z = -12.95; // 두 창의 가운데 x 와 유리의 z
 const PITCH = 0.34; // 처음 내려다보는 각도
-const ZOOM = 1.45, FOLLOW = 0.6; // 들었을 때의 확대, 손가락이 움직인 거리 중 화면이 따라가는 몫
-const EDGE = 70, PAN = 320; // 멈춰 있어도 화면이 움직이는 가장자리 폭(px), 그 빠르기(px/s)
+const ZOOM = 1.2, FOLLOW = 0.35; // 들었을 때의 확대, 손가락이 움직인 거리 중 화면이 따라가는 몫
+const EDGE = 70, PAN = 220; // 멈춰 있어도 화면이 움직이는 가장자리 폭(px), 그 빠르기(px/s)
+const LOOK = 1.3; // 카메라가 바라보는 높이
+// 처음 각도에서 본 성냥 긋는 자리: 화면 가운데에서 내려온 길이, 앞으로 나온 거리, 거기서 손가락까지의 길이
+const STRIKE = ((s, c, y, z) => ({ down: z * s - y * c, near: z * c + y * s, grip: gripLength(LEN, s) }))(Math.sin(PITCH), Math.cos(PITCH), BOX.h / 2 - LOOK, SPOT.z + (BOX.d / 2) * Math.cos(SPOT.turn));
 const HOLES = 18; // 초는 긴 것과 짧은 것이 9개씩까지
 
 export class Stage {
@@ -79,7 +84,8 @@ export class Stage {
 
     // 배경은 카메라를 따라 돌지 않는 먼 벽
     const basic = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, ...o });
-    this.wall = new THREE.Mesh(new THREE.PlaneGeometry(44, 22), basic({ map: roomTexture(), transparent: false }));
+    const room = roomTexture(); room.wrapS = THREE.RepeatWrapping; room.repeat.x = 2; room.offset.x = 0.5; // 아주 넓은 화면에서도 벽이 끊기지 않게 이어 붙인다
+    this.wall = new THREE.Mesh(new THREE.PlaneGeometry(88, 22), basic({ map: room, transparent: false }));
     this.wall.position.set(0, 2.5, -13); this.wall.renderOrder = -3;
     // 야경은 유리면이 아니라 '바라보는 방향'으로 찍는다. 무한히 먼 풍경처럼 시선을 돌린 만큼 정확히 움직여
     // 창틀과는 따로 놀면서도(시차) 방과 함께 회전하므로, 방이 기울어 보이지 않는다.
@@ -245,7 +251,7 @@ export class Stage {
       const push = (n) => clamp(n / EDGE), go = (PAN * dt) / z;
       pan.x += (push(eye.x - w + EDGE) - push(EDGE - eye.x)) * go;
       pan.y += (push(eye.y - h + EDGE) - push(EDGE - eye.top)) * go;
-      if (at.keep && z < ZOOM * 0.97) pan.x = damp(pan.x, Math.max(pan.x, at.keep / old + x - w / z), 8, dt);
+      if (at.keep) pan.x = damp(pan.x, Math.max(pan.x, at.keep / old + x - w / z), 8, dt);
     }
     pan.x = clamp(pan.x, 0, w - w / z); pan.y = clamp(pan.y, 0, h - h / z);
     this.moving = Math.abs(z - old) > 0.001 || Math.hypot(pan.x - x, pan.y - y) > 0.3;
@@ -263,12 +269,16 @@ export class Stage {
   /** 시점 상태는 그대로 두고 카메라만 놓는다 */
   aim(yaw, pitch, usable, zoom = 1, pan = { x: 0, y: 0 }) {
     const c = this.camera, asp = this.w / this.h, tan = Math.tan((c.fov * Math.PI) / 360), cp = Math.cos(pitch);
-    // 접시 폭(약 4.5)과 케이크+초 높이(약 4.6)가 모두 들어오는 거리
-    const dist = Math.max(5.05 / (2 * tan * asp), 4.9 / (2 * tan * usable)) + 0.9;
-    c.position.set(Math.sin(yaw) * cp * dist, 1.3 + Math.sin(pitch) * dist, Math.cos(yaw) * cp * dist);
+    // 가장 가까이 갈 수 있는 거리: 접시 폭(약 4.5)과, 초 끝부터 성냥을 긋는 손가락까지의 높이가 모두 들어온다
+    const close = Math.max(5.05 / (2 * tan * asp), 5.8 / (2 * tan * usable)) + 0.9;
+    // 가로 화면에서는 음식이 잘리지 않고 양 끝에 빈 테이블만 남는 거리까지 물러난다
+    const all = FOOD.near + FOOD.half / (tan * asp), dist = lerp(close, Math.max(close, all), smooth(1, 1.4, asp));
+    // 가로 화면에서도 성냥갑 아래에 손가락이 내려갈 자리를 남긴다: 가운데에서 손가락까지의 길이에 여백 0.08 을 더해 아래 절반을 넘는 만큼 내린다
+    const k = 1 / (2 * tan * (dist - STRIKE.near)), drop = STRIKE.down * k + Math.max(SHOW / this.h, STRIKE.grip * k) + 0.08 - 0.5;
+    c.position.set(Math.sin(yaw) * cp * dist, LOOK + Math.sin(pitch) * dist, Math.cos(yaw) * cp * dist);
     c.aspect = asp;
-    c.lookAt(0, 1.3, 0);
-    c.setViewOffset(this.w, this.h, pan.x, pan.y + this.h * ((1 - usable) / 2 - 0.055 + (this.jolt || 0)), this.w / zoom, this.h / zoom);
+    c.lookAt(0, LOOK, 0);
+    c.setViewOffset(this.w, this.h, pan.x, pan.y + this.h * (Math.max((1 - usable) / 2 - 0.055, drop) + (this.jolt || 0)), this.w / zoom, this.h / zoom);
     c.updateMatrixWorld();
   }
 
