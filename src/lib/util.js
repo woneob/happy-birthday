@@ -6,6 +6,7 @@ export const ease = (k, dt) => 1 - Math.exp(-k * dt);
 export const damp = (a, b, k, dt) => lerp(a, b, ease(k, dt));
 export const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
 export const pick = (a) => a[Math.floor(Math.random() * a.length)];
+export const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function rng(seed) {
   return () => {

@@ -73,7 +73,7 @@ const APP = {
     <div id="breeze" aria-hidden="true"><svg viewBox="0 0 120 84">{["M6 30H74c17 0 19-23 4-23-8 0-12 6-10 12", "M20 44H98c18 0 19-25 3-25-8 0-12 6-10 12", "M2 58H70c17 0 18 21 4 21-7 0-11-5-9-11"].map((d) => <path pathLength="1" d={d} />)}</svg></div>
     <div id="finger" data-mode="" aria-hidden="true"><svg class="here" viewBox="0 0 34 30"><path d="M12 3h10v11h8L17 27 4 14h8z" /></svg><div class="move"><i></i><b></b><svg viewBox="0 0 50 58"><path d="M16 33V8.5a4.5 4.5 0 0 1 9 0V24a4 4 0 0 1 8 .4V26a3.8 3.8 0 0 1 7.4.4V28a3.5 3.5 0 0 1 6.6 1.2V39c0 10-6 16-15 16h-3c-6 0-10-2.6-13-7.6L5.6 35.6c-1.6-2.7-.5-5.2 1.6-6.1 2-.8 4.1 0 5.5 1.6z" /><path d="M25 24v8M33 26v7M40.4 28v5.5" /></svg></div></div>
     {import.meta.env.DEV && <a id="secure" hidden>마이크를 쓰려면 여기를 눌러 https로 열기</a>}
-    <p id="loading" role="status">케이크를 준비하고 있어요</p>
+    <div id="loading" role="status">케이크를 준비하고 있어요<progress value="0" aria-label="케이크 준비"></progress></div>
     <script is:inline>
       // 3D 를 못 쓰는 브라우저이거나 파일을 못 받아 시작하지 못했을 때
       (() => {
@@ -165,7 +165,11 @@ const APP = {
       html, body { margin: 0; height: 100%; overflow: hidden; background: #120c08; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; word-break: keep-all; }
       canvas { position: fixed; inset: 0; width: 100%; height: 100dvh; touch-action: none; display: block; opacity: 0; transition: opacity .7s; }
       .ready canvas { opacity: 1; }
-      #loading { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; color: #e9d3b4; font-size: 17px; font-weight: 500; transition: opacity .4s; pointer-events: none; }
+      #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 0 24px; text-align: center; color: #e9d3b4; font-size: 17px; font-weight: 500; transition: opacity .4s; pointer-events: none; }
+      #loading progress { appearance: none; width: 120px; height: 2px; border: 0; background: rgb(233 211 180 / .2); }
+      #loading progress::-webkit-progress-bar { background: transparent; }
+      #loading progress::-webkit-progress-value { background: currentColor; }
+      #loading progress::-moz-progress-bar { background: currentColor; }
       .ready #loading { opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
 
       button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
