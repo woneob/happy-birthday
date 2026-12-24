@@ -8,7 +8,7 @@ import { Fireworks } from './fireworks.js';
 import { lathe } from './shapes.js';
 import { SHOW, gripLength } from './hand.js';
 import { BOX, LEN, SPOT } from './match.js';
-import { clamp, damp, lerp, smooth } from './util.js';
+import { clamp, damp, lerp, pause, smooth } from './util.js';
 
 const at = new THREE.Vector3();
 const SWITCH_W = 0.95; // 여백 포함. 판 자체는 약 0.68
@@ -170,7 +170,7 @@ export class Stage {
     for (const _ of this.bake(id)) {
       const took = performance.now() - from;
       if (took < 6) continue; // 한 번에 이만큼(ms)씩만 하고 화면에 양보한다
-      work += took; await new Promise((r) => setTimeout(r, 16));
+      work += took; await pause(16);
       if (this.cakes[id]) return; // 그사이 이 케이크를 골라 이미 만들었다
       from = performance.now();
     }

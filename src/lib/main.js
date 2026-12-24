@@ -11,10 +11,12 @@ import { Blaze } from './blaze.js';
 import { CakeSwap } from './swap.js';
 import { Hand } from './hand.js';
 import { CAKE_LIST } from './catalog.js';
-import { clamp } from './util.js';
+import { clamp, pause } from './util.js';
 
 const T0 = performance.now(), marks = [];
 const mark = (n) => marks.push(`${n}=${Math.round(performance.now() - T0)}`);
+const bar = document.querySelector('#loading progress'), images = { loaded: 0, total: 0 };
+THREE.DefaultLoadingManager.onStart = THREE.DefaultLoadingManager.onProgress = (_, loaded, total) => Object.assign(images, { loaded, total });
 const texturesReady = new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; });
 const canvas = document.querySelector('#stage');
 const stage = new Stage(canvas);
@@ -228,8 +230,14 @@ function frame(now) {
 }
 // 셰이더 컴파일과 이미지 로딩을 기다린 뒤 보여 준다
 stage.placeCamera(0.016);
-await Promise.all([stage.renderer.compileAsync(stage.scene, stage.camera), texturesReady]);
+const compiled = stage.renderer.compileAsync(stage.scene, stage.camera), programs = [...stage.renderer.info.programs];
+// 다 받은 이미지와 컴파일이 끝난 셰이더의 개수만큼 막대를 채운다
+const fill = () => { bar.max = images.total + programs.length; bar.value = images.loaded + programs.filter((p) => p.isReady()).length; };
+const filling = setInterval(fill, 50);
+await Promise.all([compiled, texturesReady]);
+clearInterval(filling); fill();
 mark('compiled');
+await pause(30); // 첫 장면을 그리느라 멈추기 전에 다 찬 막대를 보여 준다
 frame(performance.now()); mark('first');
 document.documentElement.classList.add('ready');
 start.showModal();
@@ -238,7 +246,6 @@ ui.sound.prefetch(ui.song).catch(() => {});
 if (import.meta.env.DEV) { window.__stage = stage; window.__raycaster = () => new THREE.Raycaster(); }
 const rest = stage.props.more();
 (async () => {
-  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   while (!rest.next().done) { stage.dirty = true; await pause(120); }
   for (const _ of card.dressing) await pause(30);
   for (const { id } of CAKE_LIST) { await pause(200); const took = await stage.prepare(id); if (import.meta.env.DEV && took) window.__send(`prepared ${id} ${took}`); }
