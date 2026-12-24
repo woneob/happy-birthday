@@ -20,7 +20,7 @@
 | --- | --- | --- | --- |
 | `to` | 이름 | 10글자까지 | 없음 |
 | `age` | 나이 (긴 초 10살, 짧은 초 1살) | `1`~`99` | `32` |
-| `cake` | 케이크 | `strawberry`, `chocolate` | `strawberry` |
+| `cake` | 케이크 | `strawberry`, `chocolate`, `strawberry-full`, `banana`, `matcha`, `blueberry`, `red-velvet` | `strawberry` |
 | `song` | 음악 | `saavane`, `maksymmalko`, `leberch`, `andriig`, `none` | `saavane` |
 
 예: `https://birthday.no1.md/?to=수아&age=7&cake=chocolate`

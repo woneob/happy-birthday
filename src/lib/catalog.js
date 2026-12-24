@@ -2,6 +2,11 @@
 export const CAKE_LIST = [
   { id: 'strawberry', name: '딸기 생크림' },
   { id: 'chocolate', name: '초콜릿' },
+  { id: 'strawberry-full', name: '딸기 듬뿍' },
+  { id: 'banana', name: '바나나' },
+  { id: 'matcha', name: '말차' },
+  { id: 'blueberry', name: '블루베리' },
+  { id: 'red-velvet', name: '레드벨벳' },
 ];
 
 /** 처음 나이. 긴 초는 10살, 짧은 초는 1살 */
