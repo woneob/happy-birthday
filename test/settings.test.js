@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { CAKE_LIST } from '../src/lib/catalog.js';
 import { cleanName, DEFAULTS, readSettings, settingsUrl } from '../src/lib/settings.js';
 
 const base = 'https://example.com/', round = (s) => readSettings(new URL(settingsUrl(base, s)).search);
@@ -16,6 +17,7 @@ assert.equal(readSettings('?to=' + encodeURIComponent('수아'.normalize('NFD'))
 assert.equal(readSettings('?to=수아').to, '수아');
 assert.equal(readSettings('?to=%EC%88').to, '');
 assert.equal(readSettings('?to=%').to, '%');
+for (const { id: cake } of CAKE_LIST) assert.equal(round({ ...DEFAULTS, cake }).cake, cake);
 // 잘못된 값은 기본값
 for (const age of ['0', '100', '-1', '3.5', 'abc', '', '1e1']) assert.equal(readSettings(`?age=${age}`).age, DEFAULTS.age, age);
 assert.deepEqual(readSettings('?cake=pizza&song=zzz'), DEFAULTS);

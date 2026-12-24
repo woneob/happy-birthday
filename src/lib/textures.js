@@ -225,6 +225,46 @@ export function citrusTexture(lime) {
   }
   return toTexture(c);
 }
+/** 세로로 자른 딸기 단면. 가로는 폭에 맞춰 늘어나므로 양 끝이 껍질이다 */
+export function strawberryCutTexture() {
+  const [c, g] = canvas(256, 256), r = rng(41);
+  g.fillStyle = '#c4141f'; g.fillRect(0, 0, 256, 256);
+  const oval = (rx, ry, stops) => {
+    const q = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    for (const s of stops) q.addColorStop(...s);
+    g.save(); g.translate(128, 138); g.scale(rx, ry); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
+  };
+  oval(118, 122, [[0, '#f58a86'], [0.6, '#ee6466'], [0.86, '#dc343c'], [1, 'rgb(196 20 31 / 0)']]);
+  // 심에서 씨 쪽으로 뻗는 결
+  for (let k = 0; k < 54; k++) {
+    const a = (k / 54) * Math.PI * 2 + (r() - 0.5) * 0.06, e = 0.78 + r() * 0.16;
+    g.strokeStyle = `rgb(255 214 204 / ${0.2 + r() * 0.25})`; g.lineWidth = 1.5 + r() * 2;
+    g.beginPath(); g.moveTo(128 + Math.cos(a) * 36, 138 + Math.sin(a) * 60); g.lineTo(128 + Math.cos(a) * 118 * e, 138 + Math.sin(a) * 122 * e); g.stroke();
+  }
+  oval(50, 84, [[0, '#fff0e8'], [0.45, '#fcd3ca'], [1, 'rgb(245 138 134 / 0)']]);
+  return toTexture(c);
+}
+/** 바나나 단면: 세 갈래로 갈라진 속과 작은 씨 */
+export function bananaTexture() {
+  const [c, g] = canvas(256, 256), r = rng(43), q = g.createRadialGradient(128, 128, 8, 128, 128, 126);
+  q.addColorStop(0, '#f3d98c'); q.addColorStop(0.42, '#f8e6a8'); q.addColorStop(0.5, '#fdf2c8'); q.addColorStop(0.88, '#fcedb8'); q.addColorStop(1, '#f0d27a');
+  g.fillStyle = q; g.fillRect(0, 0, 256, 256);
+  for (let k = 0; k < 60; k++) {
+    const a = (k / 60) * Math.PI * 2 + (r() - 0.5) * 0.05;
+    g.strokeStyle = `rgb(222 182 96 / ${0.12 + r() * 0.2})`; g.lineWidth = 1 + r() * 1.5;
+    g.beginPath(); g.moveTo(128 + Math.cos(a) * 62, 128 + Math.sin(a) * 62); g.lineTo(128 + Math.cos(a) * (96 + r() * 18), 128 + Math.sin(a) * (96 + r() * 18)); g.stroke();
+  }
+  g.lineCap = 'round';
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2;
+    g.strokeStyle = 'rgb(196 146 62 / .6)'; g.lineWidth = 5; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * 46, 128 + Math.sin(a) * 46); g.stroke();
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const d = 16 + i * 10, b = a + side * (0.42 - i * 0.04);
+      g.fillStyle = '#6b4218'; g.beginPath(); g.ellipse(128 + Math.cos(b) * d, 128 + Math.sin(b) * d, 4.6, 2.6, b, 0, 7); g.fill();
+    }
+  }
+  return toTexture(c);
+}
 /** 고추기름이 뜬 똠얌 국물 */
 export function soupTexture() {
   const [c, g] = canvas(512, 512), r = rng(17), q = g.createRadialGradient(256, 256, 40, 256, 256, 256);
